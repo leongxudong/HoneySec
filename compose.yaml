@@ -1,0 +1,73 @@
+name: honeysec
+x-isolation: &isolation
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  init: true
+  pids_limit: 128
+  mem_limit: 256m
+  cpus: 1.0
+  tmpfs:
+    - /tmp:uid=10001,gid=10001,mode=0700
+    - /var/tmp:uid=10001,gid=10001,mode=0700
+  networks: [decoys]
+services:
+  sensor:
+    <<: *isolation
+    build:
+      context: .
+      target: sensor
+    restart: unless-stopped
+    # Never persist raw Twisted logs; sanitized alerts remain in the volume.
+    logging:
+      driver: none
+    ports:
+      - "${HONEYSEC_SENSOR_BIND:-127.0.0.1}:${HONEYSEC_FTP_PORT:-2121}:2121"
+      - "${HONEYSEC_SENSOR_BIND:-127.0.0.1}:${HONEYSEC_SSH_PORT:-2222}:2222"
+      - "${HONEYSEC_SENSOR_BIND:-127.0.0.1}:${HONEYSEC_HTTP_PORT:-8080}:8080"
+    volumes:
+      - events:/var/lib/honeysec
+    healthcheck:
+      test: ["CMD","python","-m","honeysec.readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 10s
+  dashboard:
+    <<: *isolation
+    build:
+      context: .
+      target: dashboard
+    restart: unless-stopped
+    depends_on:
+      sensor:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8088:8088"
+    volumes:
+      - events:/var/lib/honeysec:ro
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging:
+      driver: local
+      options:
+        max-size: "1m"
+        max-file: "2"
+  selftest:
+    <<: *isolation
+    profiles: [test]
+    build:
+      context: .
+      target: selftest
+    depends_on:
+      dashboard:
+        condition: service_healthy
+networks:
+  decoys:
+    internal: true
+volumes:
+  events:

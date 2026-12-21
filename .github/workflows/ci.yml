@@ -1,0 +1,73 @@
+name: HoneySec validation
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -v
+      - run: docker compose config --quiet
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run the documented one-command setup
+        shell: bash
+        run: |
+          mkdir -p evidence
+          set -o pipefail
+          bash setup.sh | tee evidence/setup.txt
+      - name: Verify published host ports and event delivery
+        shell: bash
+        run: python scripts/host_smoke.py | tee evidence/host-smoke.json
+      - name: Verify isolation and capture sanitized evidence
+        run: |
+          sensor=$(docker compose ps -q sensor)
+          docker inspect "$sensor" --format '{{.Config.User}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.Privileged}} {{.HostConfig.CapDrop}}' | tee evidence/hardening.txt
+          test "$(docker inspect "$sensor" --format '{{.Config.User}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.Privileged}}')" = '10001:10001 true false'
+          test "$(docker network inspect honeysec_decoys --format '{{.Internal}}')" = true
+          test "$(docker inspect "$sensor" --format '{{.HostConfig.LogConfig.Type}}')" = none
+          docker compose exec -T sensor sh -c 'test "$(stat -c %a /var/lib/honeysec/events.jsonl)" = 600'
+          curl --fail --silent http://127.0.0.1:8088/api/events > evidence/events.json
+          docker compose ps --all | tee evidence/compose-status.txt
+      - name: Verify restart preserves events
+        run: |
+          docker compose restart sensor
+          docker compose up -d --wait --wait-timeout 180
+          python - <<'PY'
+          import json, urllib.request
+          before = {e["event_id"] for e in json.load(open("evidence/events.json"))["events"]}
+          with urllib.request.urlopen("http://127.0.0.1:8088/api/events") as response:
+              after = {e["event_id"] for e in json.load(response)["events"]}
+          assert before and before <= after
+          print("Preserved", len(before), "events")
+          PY
+      - name: Collect status without raw decoy logs
+        if: always()
+        run: |
+          mkdir -p evidence
+          docker compose ps --all > evidence/final-status.txt || true
+          docker compose exec -T sensor cat /var/lib/honeysec/events.jsonl > evidence/sanitized-events.jsonl || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: honeysec-lab-evidence
+          path: evidence/
+          retention-days: 30
+      - name: Clean up disposable lab
+        if: always()
+        run: docker compose down -v

@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HoneySec · Local alerts</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body><main><header><div><p class="eyebrow">HoneySec</p><h1>Decoy activity</h1></div><span id="status" role="status">Connecting…</span></header>
+<p>Local alerts from OpenCanary. Authentication attempts and connections are signals to investigate, not confirmed compromises.</p>
+<div class="stats"><article><span>Recent events</span><strong id="total">—</strong></article><article><span>Login attempts</span><strong id="logins">—</strong></article><article><span>Services observed</span><strong id="services">—</strong></article></div>
+<section><div class="section-head"><h2>Recent alerts</h2><label>Service <select id="filter"><option value="">All services</option><option>ssh</option><option>ftp</option><option>http</option></select></label></div>
+<p id="empty">Waiting for events…</p><div class="table-wrap"><table><thead><tr><th>UTC time</th><th>Service</th><th>Event</th><th>Source</th><th>Priority</th></tr></thead><tbody id="events"></tbody></table></div></section>
+<footer>Latest 200 retained events · Credentials and request payloads are not stored by HoneySec.</footer></main></body></html>
