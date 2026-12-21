@@ -11,7 +11,7 @@ LOG = Path("/var/lib/honeysec/events.jsonl")
 MAX_EVENTS = 200
 SAFE_KEYS = {"schema", "event_id", "timestamp", "sensor", "service", "event_type",
              "severity", "source_ip", "source_port", "destination_ip", "destination_port",
-             "opencanary_logtype"}
+             "opencanary_logtype", "source_transport"}
 
 
 def read_events(path=LOG, limit=MAX_EVENTS):

@@ -40,6 +40,10 @@ jobs:
           docker inspect "$sensor" --format '{{.Config.User}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.Privileged}} {{.HostConfig.CapDrop}}' | tee evidence/hardening.txt
           test "$(docker inspect "$sensor" --format '{{.Config.User}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.Privileged}}')" = '10001:10001 true false'
           test "$(docker network inspect honeysec_decoys --format '{{.Internal}}')" = true
+          test "$(docker inspect "$sensor" --format '{{len .NetworkSettings.Networks}}')" = 1
+          test "$(docker inspect "$(docker compose ps -q dashboard)" --format '{{len .NetworkSettings.Networks}}')" = 1
+          test "$(docker inspect "$(docker compose ps -q ingress)" --format '{{len .NetworkSettings.Networks}}')" = 2
+          docker compose exec -T sensor python -c 'import socket; import errno; s=socket.socket(); s.settimeout(3); result=s.connect_ex(("192.0.2.1",443)); assert result in (errno.ENETUNREACH,errno.EHOSTUNREACH), result' 
           test "$(docker inspect "$sensor" --format '{{.HostConfig.LogConfig.Type}}')" = none
           docker compose exec -T sensor sh -c 'test "$(stat -c %a /var/lib/honeysec/events.jsonl)" = 600'
           curl --fail --silent http://127.0.0.1:8088/api/events > evidence/events.json

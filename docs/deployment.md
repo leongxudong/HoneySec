@@ -24,7 +24,7 @@ The file above is the safe default; adjust only the sensor IP and any necessary 
 
 ## Data handling
 
-Events identify observed connection endpoints, not necessarily the original caller (NAT, proxies and shared addresses can obscure attribution). IP addresses can be personal data in context. Restrict access to the dashboard and volume; configure local retention and legal/organisational approvals. Do not collect real credentials as test input. The event handler only retains allowlisted fields; this is not a guarantee that no transient data exists in memory or diagnostic streams. The sensor's Docker log driver is disabled intentionally. The rotating event file is bounded by bytes, not days. Backups, SIEM copies, and exported evidence require separate retention rules.
+The fixed-destination ingress forwards only to the configured decoys/dashboard. It shares short-lived source-endpoint metadata (not payloads) with the sensor; a failed mapping falls back to the directly observed peer. The gateway itself is not internal-only, so retain the dedicated VM and firewall. Events identify observed connection endpoints, not necessarily the original caller (NAT, proxies and shared addresses can obscure attribution). IP addresses can be personal data in context. Restrict access to the dashboard and volume; configure local retention and legal/organisational approvals. Do not collect real credentials as test input. The event handler only retains allowlisted fields; this is not a guarantee that no transient data exists in memory or diagnostic streams. The sensor's Docker log driver is disabled intentionally. The rotating event file is bounded by bytes, not days. Backups, SIEM copies, and exported evidence require separate retention rules.
 
 ## Operational response
 

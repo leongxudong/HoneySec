@@ -22,7 +22,7 @@ For Windows PowerShell with Docker Desktop running Linux containers:
 .\setup.ps1
 ```
 
-Both scripts build the services, wait for readiness, then perform real synthetic FTP, SSH and HTTP authentication attempts against the isolated decoys. A successful setup prints the correlated alerts and the dashboard URL. No target selection, manual configuration, passwords, firewall changes or API credentials are required. The PowerShell wrapper and Docker Desktop are provided for convenience but must be tested on the intended platform; CI validates Linux.
+Both scripts build the services, wait for readiness, then perform real synthetic FTP, SSH and HTTP authentication attempts through the fixed-destination ingress to the isolated decoys. A successful setup prints the correlated alerts and the dashboard URL. No target selection, manual configuration, passwords, firewall changes or API credentials are required. The PowerShell wrapper and Docker Desktop are provided for convenience but must be tested on the intended platform; CI validates Linux.
 
 Open **http://127.0.0.1:8088** on the Docker host. The dashboard displays recent events, service, source address and priority. Test traffic is synthetic and intentionally remains visible so a user can verify the installation. The default setup is **local-only** and therefore does not monitor other machines until deliberately configured for an authorised network.
 
@@ -52,8 +52,8 @@ To permanently erase the stored event volume, run `docker compose down -v` **onl
 ## What HoneySec does
 
 - Sends OpenCanary events into a bounded, JSON-lines event store; the dashboard reads it without writing.
-- Retains only a timestamp, event ID, service, event type, ports, source/destination IP, priority and upstream event type. Submitted credentials, HTTP paths, arbitrary request metadata and raw protocol payloads are not persisted by the HoneySec logger or displayed.
-- Uses an internal Docker network, non-root containers, dropped Linux capabilities, read-only container roots, no Docker socket mounts and resource limits. Raw sensor container logs are disabled; health checks verify listening sockets without generating connection alerts.
+- Retains only a timestamp, event ID, service, event type, ports, source/destination IP, priority upstream event type and source transport (direct or ingress). Submitted credentials, HTTP paths, arbitrary request metadata and raw protocol payloads are not persisted by the HoneySec logger or displayed.
+- Keeps the sensor, dashboard and self-test on an internal-only Docker network. A small fixed-destination TCP ingress publishes the four host ports, with connection endpoint mapping so decoy events retain the peer observed by the ingress. All containers use non-root users, dropped Linux capabilities, read-only container roots, no Docker socket mounts and resource limits. Raw sensor container logs are disabled; health checks verify listening sockets without generating connection alerts.
 - Keeps up to five event files (2 MiB each, approximate maximum 10 MiB), with dashboard display limited to the most recent 200 retained events. The volume persists across normal restarts.
 - Marks login attempts high priority and connection/request events medium priority as a simple triage aid, **not** as established compromise severity. A login attempt is not proof of attacker identity or successful access.
 
@@ -73,6 +73,6 @@ See the [latest CI results](https://github.com/leongxudong/HoneySec/actions/work
 
 ## Scope and limitations
 
-HoneySec is a deployment wrapper around OpenCanary, not a new honeypot engine or full SIEM. It is a low-interaction decoy, not a malware sandbox, vulnerability scanner, intrusion prevention system or guarantee of safe deployment. Docker's internal network reduces direct external routing; a compromised container may still affect reachable services, so host/network isolation remains essential. NAT/proxies may change observed source addresses. Dockerised OpenCanary's portscan module is not supported. No remote push notification service or automatic blocking is provided in v0.1.
+HoneySec is a deployment wrapper around OpenCanary, not a new honeypot engine or full SIEM. It is a low-interaction decoy, not a malware sandbox, vulnerability scanner, intrusion prevention system or guarantee of safe deployment. Docker's internal network reduces direct external routing for the sensor; the ingress has a separate bridge to accept published host traffic. A compromised component may still affect reachable services, so host/network isolation remains essential. NAT/proxies may change observed source addresses. Dockerised OpenCanary's portscan module is not supported. No remote push notification service or automatic blocking is provided in v0.1.
 
 See [SECURITY.md](SECURITY.md) for safe usage, disclosure and privacy. Licensed under [MIT](LICENSE); the upstream OpenCanary engine and its dependencies retain their own licenses. HoneySec is unaffiliated with Thinkst and Singapore CSA.

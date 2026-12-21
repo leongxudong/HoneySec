@@ -20,7 +20,7 @@ def recent():
 def ftp_probe(user, password):
     ftp = ftplib.FTP()
     try:
-        ftp.connect("sensor", 2121, timeout=8)
+        ftp.connect("ingress", 2121, timeout=8)
         port = ftp.sock.getsockname()[1]
         try:
             ftp.login(user, password)
@@ -31,7 +31,7 @@ def ftp_probe(user, password):
         ftp.close()
 
 def ssh_probe(user, password):
-    with socket.create_connection(("sensor", 2222), timeout=8) as sock:
+    with socket.create_connection(("ingress", 2222), timeout=8) as sock:
         port = sock.getsockname()[1]
         transport = paramiko.Transport(sock)
         try:
@@ -45,7 +45,7 @@ def ssh_probe(user, password):
             transport.close()
 
 def http_probe(user, password):
-    conn = http.client.HTTPConnection("sensor", 8080, timeout=8)
+    conn = http.client.HTTPConnection("ingress", 8080, timeout=8)
     try:
         conn.connect()
         port = conn.sock.getsockname()[1]
@@ -76,6 +76,7 @@ def main():
         for service, (code, source_port) in expected.items():
             matching = [e for e in events if e["event_id"] not in before
                         and e["service"] == service and e["event_type"] == "login_attempt"
+                        and e["source_transport"] == "ingress"
                         and e["source_port"] == source_port and e["opencanary_logtype"] == code
                         and e["severity"] == "high"]
             if matching:

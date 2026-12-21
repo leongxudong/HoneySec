@@ -7,6 +7,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 from datetime import datetime, timezone
 from uuid import uuid4
+from pathlib import Path
 
 TYPES = {
     2000: ("ftp", "login_attempt"),
@@ -34,6 +35,19 @@ def port(value):
     return value if type(value) is int and 0 < value <= 65535 else None
 
 
+def resolve_peer(source_ip, source_port, peers=Path("/var/lib/honeysec-peers")):
+    if source_ip is not None and source_port is not None:
+        try:
+            if ipaddress.ip_address(source_ip).version == 4:
+                data = json.loads((peers / f"{source_ip}-{source_port}.json").read_text())
+                ip, client_port = address(data.get("source_ip")), port(data.get("source_port"))
+                if ip and client_port:
+                    return ip, client_port, "ingress"
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+    return source_ip, source_port, "direct"
+
+
 def normalize(raw):
     if not isinstance(raw, dict):
         return None
@@ -41,6 +55,7 @@ def normalize(raw):
     if type(code) is not int or code not in TYPES:
         return None
     service, kind = TYPES[code]
+    source_ip, source_port, transport = resolve_peer(address(raw.get("src_host")), port(raw.get("src_port")))
     return {
         "schema": "honeysec.v1",
         "event_id": str(uuid4()),
@@ -49,8 +64,9 @@ def normalize(raw):
         "service": service,
         "event_type": kind,
         "severity": "high" if kind == "login_attempt" else "medium",
-        "source_ip": address(raw.get("src_host")),
-        "source_port": port(raw.get("src_port")),
+        "source_ip": source_ip,
+        "source_port": source_port,
+        "source_transport": transport,
         "destination_ip": address(raw.get("dst_host")),
         "destination_port": port(raw.get("dst_port")),
         "opencanary_logtype": code,

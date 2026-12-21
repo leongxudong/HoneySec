@@ -3,7 +3,7 @@ import logging
 import tempfile
 import unittest
 from pathlib import Path
-from honeysec.events import normalize, SafeEventHandler
+from honeysec.events import normalize, SafeEventHandler, resolve_peer
 from honeysec.dashboard import read_events
 
 class EventsTests(unittest.TestCase):
@@ -40,6 +40,14 @@ class EventsTests(unittest.TestCase):
             self.assertNotIn("NEVER_SAVE_ME", p.read_text())
             self.assertEqual(len(read_events(p)), 1)
             self.assertEqual(read_events(p)[0]["service"], "http")
+    def test_ingress_resolves_observed_peer_and_fails_closed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder)
+            mapping = p / "192.0.2.20-34567.json"
+            mapping.write_text(json.dumps({"source_ip":"192.0.2.10", "source_port":56789}))
+            self.assertEqual(resolve_peer("192.0.2.20",34567,p), ("192.0.2.10",56789,"ingress"))
+            mapping.write_text(json.dumps({"source_ip":"<script>", "source_port":56789}))
+            self.assertEqual(resolve_peer("192.0.2.20",34567,p), ("192.0.2.20",34567,"direct"))
     def test_rotation_reading_newest_first(self):
         with tempfile.TemporaryDirectory() as folder:
             p = Path(folder)/"events.jsonl"

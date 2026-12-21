@@ -38,6 +38,7 @@ def main():
         fresh = [e for e in events() if e["event_id"] not in old]
         kinds = {(e["service"], e["event_type"]) for e in fresh}
         if {("ftp","login_attempt"),("http","request")} <= kinds:
+            assert all(e["source_transport"] == "ingress" for e in fresh if (e["service"],e["event_type"]) in {("ftp","login_attempt"),("http","request")})
             assert marker not in json.dumps(fresh)
             print(json.dumps({"result": "PASS", "published_localhost_ports": [2121,2222,8080,8088],
                               "observed": fresh}, indent=2))
